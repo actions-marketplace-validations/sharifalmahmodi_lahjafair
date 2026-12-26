@@ -7,6 +7,7 @@ from .scoring import score_predictions, bootstrap_gap_ci
 from .dhabt import allocate, AllocationInfeasibleError
 from .domain import ARABIC_VARIETIES, PUBLISHED_AVERAGE
 from .report import arabic_report
+from .gate import compare_predictions, format_gate_text, GateRefusalError
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="lahjafair", description="Dialect-fair Arabic LLM evaluation platform")
@@ -22,6 +23,15 @@ def main(argv=None):
                    help="default items without a recorded prediction to choice 0 (counted in the report)")
     p = sub.add_parser("allocate"); p.add_argument("name"); p.add_argument("--budget", type=int, required=True)
     p.add_argument("--method", default="dhabt", choices=["dhabt","uniform","neyman"])
+    p = sub.add_parser("gate", help="CI release gate: baseline vs candidate predictions per dialect")
+    p.add_argument("--items", help="items JSONL (dialect/qid/question/choices/answer/domain)")
+    p.add_argument("--dataset", help="dataset name already ingested in --db (instead of --items)")
+    p.add_argument("--baseline", required=True, help="baseline predictions JSON (domain|qid|dialect keys)")
+    p.add_argument("--candidate", required=True, help="candidate predictions JSON")
+    p.add_argument("--max-drop-points", type=float, default=2.0)
+    p.add_argument("--max-gap-increase-points", type=float)
+    p.add_argument("--min-worst-accuracy", type=float)
+    p.add_argument("--format", default="text", choices=["text","json"])
     p = sub.add_parser("serve"); p.add_argument("--host", default="127.0.0.1"); p.add_argument("--port", type=int, default=8765)
     p = sub.add_parser("worker")
     sub.add_parser("datasets"); sub.add_parser("runs")
@@ -67,6 +77,28 @@ def main(argv=None):
         for s, a in zip(strata, alloc): by_d[s["dialect"]] += a
         print(json.dumps({"method": args.method, "budget": args.budget,
                           "by_dialect": dict(by_d), "total": sum(alloc)}, ensure_ascii=False))
+    elif args.cmd == "gate":
+        try:
+            if bool(args.items) == bool(args.dataset):
+                raise GateRefusalError("give exactly one of --items or --dataset")
+            items = load_jsonl(args.items) if args.items else store.get_items(args.dataset)
+            preds = []
+            for path in (args.baseline, args.candidate):
+                with open(path, encoding="utf-8") as f: mapping = json.load(f)
+                if not isinstance(mapping, dict):
+                    raise GateRefusalError(f"{path}: predictions must be a JSON object")
+                preds.append(RecordedPredictions(mapping).predict(items))
+            report = compare_predictions(
+                items, preds[0], preds[1],
+                max_drop_points=args.max_drop_points,
+                max_gap_increase_points=args.max_gap_increase_points,
+                min_worst_accuracy=args.min_worst_accuracy)
+        except (GateRefusalError, PredictionIdentityError, OSError,
+                ValueError, KeyError) as e:
+            print(f"gate refusal: {e}", file=sys.stderr); sys.exit(3)
+        print(json.dumps(report, ensure_ascii=False, indent=1)
+              if args.format == "json" else format_gate_text(report))
+        sys.exit(0 if report["passed"] else 1)
     elif args.cmd == "serve":
         from .server import serve; serve(store, args.host, args.port)
     elif args.cmd == "worker":
