@@ -1,4 +1,23 @@
 # Changelog
+## 0.6.0 — 2026-12-27
+- CI release gate (distribution depth). LahjaFair could evaluate but not
+  gate a release: measured live on 0.5.0, `lahjafair gate` was an invalid
+  choice (exit 2), no `action.yml` existed, and `evaluate` exited 0 on a
+  candidate where MAG fell 20 points (0.60 -> 0.40) while MSA rose 20 and
+  the overall average stayed 0.60 — the exact collapse the platform exists
+  to catch, invisible to any pipeline. New `lahjafair gate --items
+  items.jsonl|--dataset name --baseline b.json --candidate c.json
+  [--max-drop-points 2] [--max-gap-increase-points N]
+  [--min-worst-accuracy X] [--format text|json]`: per-dialect deltas with
+  McNemar, worst dialect and MSA gap both sides, exit 1 with named
+  violations / 0 pass / 3 refusal by name (missing or ambiguous
+  predictions, bad files, invalid thresholds, empty or dialect-free
+  items). Composite `action.yml` for GitHub Actions; this repo's CI runs
+  the shipped action on the passing fixture and asserts the regressed
+  fixture exits 1. Point-estimate policy gate — thresholds are the team's
+  choice; the DHABT sequential test remains the statistical layer.
+  Headline metrics unchanged, not re-run. Pre-registered benchmark:
+  `scripts/ci_gate_benchmark.py`, `docs/ci-gate.json`.
 ## 0.5.0 — 2026-12-26
 - Sequential gate contract. `SequentialGate` used the alpha=0.01 boundary
   (2.576) for every alpha != 0.05 at interim looks but hardcoded the

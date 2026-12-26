@@ -1,0 +1,56 @@
+name: "LahjaFair dialect gate"
+description: "Fail CI when a candidate model's Arabic dialect accuracy drops vs baseline, even if the pooled average improves. Offline; predictions are files you supply."
+author: "Sharif Ahmed Mohammed Musaed AL-MAHMODI"
+branding:
+  icon: "check-circle"
+  color: "purple"
+inputs:
+  items:
+    description: "Items JSONL (dialect/qid/question/choices/answer/domain per line)"
+    required: true
+  baseline:
+    description: "Baseline predictions JSON keyed domain|qid|dialect"
+    required: true
+  candidate:
+    description: "Candidate predictions JSON keyed domain|qid|dialect"
+    required: true
+  max-drop-points:
+    description: "Largest allowed per-dialect accuracy drop, in points"
+    required: false
+    default: "2"
+  max-gap-increase-points:
+    description: "Optional largest allowed widening of the MSA-minus-worst gap, in points"
+    required: false
+    default: ""
+  min-worst-accuracy:
+    description: "Optional floor for the candidate worst dialect accuracy (0-1)"
+    required: false
+    default: ""
+  python-version:
+    description: "Python version used to run LahjaFair"
+    required: false
+    default: "3.12"
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install LahjaFair from this action's checkout
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Dialect release gate
+      shell: bash
+      env:
+        LF_ITEMS: ${{ inputs.items }}
+        LF_BASELINE: ${{ inputs.baseline }}
+        LF_CANDIDATE: ${{ inputs.candidate }}
+        LF_MAX_DROP: ${{ inputs.max-drop-points }}
+        LF_MAX_GAP: ${{ inputs.max-gap-increase-points }}
+        LF_MIN_WORST: ${{ inputs.min-worst-accuracy }}
+      run: |
+        args=(gate --items "$LF_ITEMS" --baseline "$LF_BASELINE"
+              --candidate "$LF_CANDIDATE" --max-drop-points "$LF_MAX_DROP")
+        if [ -n "$LF_MAX_GAP" ]; then args+=(--max-gap-increase-points "$LF_MAX_GAP"); fi
+        if [ -n "$LF_MIN_WORST" ]; then args+=(--min-worst-accuracy "$LF_MIN_WORST"); fi
+        lahjafair "${args[@]}"
