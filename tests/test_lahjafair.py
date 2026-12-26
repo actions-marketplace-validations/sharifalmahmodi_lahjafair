@@ -318,3 +318,46 @@ def test_worker_allocate_over_population_fails_by_name():
         out = process_one(store)
         assert out["status"] == "failed"
         assert "exceeds the total population" in out["error"]
+
+def test_ci_gate_catches_dialect_collapse_behind_flat_average():
+    from lahjafair.gate import compare_predictions, GateRefusalError
+    items = [Item(d, str(i), f"q{i}", ["a", "b", "c", "d"], 0, "demo")
+             for d in ("MSA", "MAG") for i in range(100)]
+    base = [0 if i % 100 < 60 else 1 for i in range(200)]
+    regressed = [0 if (i % 100 < 80 if i < 100 else i % 100 < 40) else 1
+                 for i in range(200)]
+    passing = [0 if (i % 100 < 65 if i < 100 else i % 100 < 59) else 1
+               for i in range(200)]
+    r = compare_predictions(items, base, regressed)
+    assert not r["passed"] and r["overall"]["delta_points"] == 0.0
+    assert r["per_dialect"]["MAG"]["delta_points"] == -20.0
+    assert "MAG dropped 20.00 points" in r["violations"][0]
+    assert compare_predictions(items, base, passing)["passed"]
+    assert not compare_predictions(items, base, passing,
+                                   max_gap_increase_points=5)["passed"]
+    assert not compare_predictions(items, base, passing,
+                                   min_worst_accuracy=0.6)["passed"]
+    for kwargs in ({"max_drop_points": -1}, {"max_drop_points": float("nan")},
+                   {"min_worst_accuracy": 1.5}):
+        try:
+            compare_predictions(items, base, passing, **kwargs); assert False
+        except GateRefusalError: pass
+    try:
+        compare_predictions([], [], []); assert False
+    except GateRefusalError: pass
+
+def test_ci_gate_cli_exit_codes():
+    import subprocess
+    root = os.path.join(os.path.dirname(__file__), "..")
+    env = {**os.environ, "PYTHONPATH": os.path.join(root, "src")}
+    def run(candidate):
+        return subprocess.run(
+            [sys.executable, "-m", "lahjafair", "gate",
+             "--items", os.path.join(root, "examples/ci-gate/items.jsonl"),
+             "--baseline", os.path.join(root, "examples/ci-gate/baseline.json"),
+             "--candidate", os.path.join(root, "examples/ci-gate", candidate)],
+            capture_output=True, text=True, env=env)
+    assert run("candidate.json").returncode == 0
+    bad = run("candidate-regressed.json")
+    assert bad.returncode == 1 and "VIOLATION: MAG" in bad.stdout
+    assert run("missing.json").returncode == 3
