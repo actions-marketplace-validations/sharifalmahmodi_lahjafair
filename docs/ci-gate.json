@@ -1,0 +1,52 @@
+{
+ "legacy_0_5_0_measured_live": {
+  "gate_subcommand": "invalid choice, exit 2",
+  "action_yml": "absent",
+  "regressed_pair_evaluate_exit": 0,
+  "regressed_pair": "MSA 0.60->0.80, MAG 0.60->0.40, overall 0.60->0.60, no violation named"
+ },
+ "passing_pair": {
+  "passed": true,
+  "overall_delta_points": 2.0,
+  "per_dialect_delta": {
+   "MSA": 5.0,
+   "MAG": -1.0
+  },
+  "cli_exit": 0
+ },
+ "regressed_pair": {
+  "passed": false,
+  "violations": [
+   "MAG dropped 20.00 points (0.6000 -> 0.4000), over max_drop_points=2.0"
+  ],
+  "overall_delta_points": 0.0,
+  "per_dialect_delta": {
+   "MSA": 20.0,
+   "MAG": -20.0
+  },
+  "cli_exit": 1
+ },
+ "gap_threshold_5pts_on_passing_pair": {
+  "passed": false,
+  "violations": [
+   "MSA gap widened 6.00 points (0.0 -> 6.0), over max_gap_increase_points=5"
+  ]
+ },
+ "worst_floor_0_6_on_passing_pair": {
+  "passed": false,
+  "violations": [
+   "worst dialect MAG at 0.5900, below min_worst_accuracy=0.6"
+  ]
+ },
+ "refusals_by_name": {
+  "max_drop_points=-1": "max_drop_points must be a finite number in [0, 100], got -1",
+  "max_drop_points=nan": "max_drop_points must be a finite number in [0, 100], got nan",
+  "min_worst_accuracy=1.5": "min_worst_accuracy must be a finite number in [0, 1], got 1.5",
+  "empty items": "items is empty; nothing to gate"
+ },
+ "four_comparisons_seconds": 0.002,
+ "residuals": [
+  "point-estimate policy gate, thresholds are the team's choice; the DHABT sequential test is the statistical layer",
+  "item labels in the supplied file are trusted"
+ ]
+}
