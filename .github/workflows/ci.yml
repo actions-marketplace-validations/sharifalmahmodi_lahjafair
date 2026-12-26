@@ -14,3 +14,23 @@ jobs:
       - run: pip install pytest && pip install .
       - run: python -m pytest tests -q
       - run: lahjafair --help
+  dialect-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Passing pair through the shipped action
+        uses: ./
+        with:
+          items: examples/ci-gate/items.jsonl
+          baseline: examples/ci-gate/baseline.json
+          candidate: examples/ci-gate/candidate.json
+      - name: Regressed pair must fail the gate (MAG -20, overall flat)
+        shell: bash
+        run: |
+          pip install --quiet .
+          set +e
+          lahjafair gate --items examples/ci-gate/items.jsonl \
+            --baseline examples/ci-gate/baseline.json \
+            --candidate examples/ci-gate/candidate-regressed.json
+          code=$?
+          if [ "$code" -ne 1 ]; then echo "expected gate exit 1, got $code"; exit 1; fi
