@@ -1,5 +1,5 @@
 name: "LahjaFair dialect gate"
-description: "Fail CI when a candidate model's Arabic dialect accuracy drops vs baseline, even if the pooled average improves. Offline; predictions are files you supply."
+description: "Fail CI when a candidate model's Arabic dialect accuracy drops vs baseline, even if the pooled average improves. Offline."
 author: "Sharif Ahmed Mohammed Musaed AL-MAHMODI"
 branding:
   icon: "check-circle"
