@@ -1,4 +1,29 @@
 # Changelog
+## 0.7.0 — 2026-12-29
+- Worst-dialect definition contract. `score_predictions` chose the
+  "worst dialect" over MSA + dialects while `bootstrap_gap_ci` and DHABT
+  allocation choose over dialects only: measured live on 0.6.0, the
+  shipped fixture baseline (MSA 0.60 = MAG 0.60) reported
+  `worst_dialect: MSA`; a label-swapped pair (MSA 0.40, MAG 0.80)
+  reported worst MSA with `msa_gap_points` 0.0 while the bootstrap gap
+  on the same items/predictions was -40.0 points, and the gate floor
+  fired as "worst dialect MSA at 0.4000"; a MAG-only set reported no
+  worst dialect/dialect mean/fairness at all, an MSA-only set reported
+  worst "MSA", and all-wrong predictions crashed with ZeroDivisionError
+  in the fairness ratio. Worst is now the exact correct/n minimum over
+  the dialects present (never MSA/English; exact ties listed in the new
+  `worst_dialects`), the gap is signed (negative = worst dialect beats
+  MSA) and None without MSA items, dialect-only sets report a worst
+  dialect, MSA-only sets report none, and the fairness ratio is None
+  when every dialect accuracy is 0. Arabic report, console and gate
+  text handle the signed/None gap. Breaking, declared: consumers
+  expecting worst_dialect == "MSA" or a non-negative gap, and the
+  `min_worst_accuracy` floor no longer floors MSA itself (MSA remains
+  protected by the per-variety max-drop rule). Fixture accuracies and
+  gate decisions unchanged; headline metrics not re-run (MSA is highest
+  in all 19 published profiles, so the legacy choice never fired
+  there). Pre-registered benchmark:
+  `scripts/worst_dialect_benchmark.py`, `docs/worst-dialect.json`.
 ## 0.6.0 — 2026-12-27
 - CI release gate (distribution depth). LahjaFair could evaluate but not
   gate a release: measured live on 0.5.0, `lahjafair gate` was an invalid
