@@ -21,7 +21,7 @@ ds.datasets.map(d=>`<tr><td>${d.name}</td><td>${d.n_items}</td></tr>`).join('')+
 const runs=await(await fetch('/api/runs')).json();
 document.getElementById('runs').innerHTML=runs.runs.slice(0,5).map(r=>
 `<p>${r.model}: دقة كلية ${(100*r.report.overall_accuracy).toFixed(1)}٪`+
-(r.report.worst_dialect?` | أضعف لهجة ${r.report.worst_dialect} | فجوة الفصحى ${r.report.msa_gap_points} نقطة`:'')+'</p>').join('')||'لا تشغيلات بعد';}
+(r.report.worst_dialect?` | أضعف لهجة ${r.report.worst_dialect}`+(r.report.msa_gap_points!=null?` | فجوة الفصحى ${r.report.msa_gap_points} نقطة`:''):'')+'</p>').join('')||'لا تشغيلات بعد';}
 load();</script></body></html>"""
 
 def make_handler(store, token=None):

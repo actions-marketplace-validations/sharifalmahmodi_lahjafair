@@ -31,8 +31,11 @@ def compare_predictions(items, baseline_preds, candidate_preds,
     Violations: any Arabic variety dropping more than max_drop_points,
     the MSA-minus-worst gap widening more than max_gap_increase_points
     (when set), or the candidate worst dialect below min_worst_accuracy
-    (when set). Invalid thresholds / empty or dialect-free item sets are
-    refused by name instead of silently passing.
+    (when set). The worst dialect is a dialect, never MSA (0.7.0; the
+    floor therefore does not floor MSA itself -- MSA is protected by
+    the per-variety max-drop rule), and the gap is signed. Invalid
+    thresholds / empty or dialect-free item sets are refused by name
+    instead of silently passing.
     """
     _check_threshold("max_drop_points", max_drop_points, 0, 100)
     if max_gap_increase_points is not None:
@@ -122,10 +125,12 @@ def format_gate_text(report):
             f"{row['candidate_accuracy']:.4f} "
             f"({row['delta_points']:+.2f} pts, McNemar p="
             f"{row['mcnemar']['p_approx']})")
+    gap_b, gap_c = (report['msa_gap_points']['baseline'],
+                    report['msa_gap_points']['candidate'])
+    gap_txt = (f"{gap_b} -> {gap_c} pts" if gap_b is not None
+               else "n/a (no MSA items)")
     lines.append(f"  worst dialect: {report['worst_dialect']['baseline']} -> "
-                 f"{report['worst_dialect']['candidate']}; MSA gap: "
-                 f"{report['msa_gap_points']['baseline']} -> "
-                 f"{report['msa_gap_points']['candidate']} pts")
+                 f"{report['worst_dialect']['candidate']}; MSA gap: {gap_txt}")
     for v in report["violations"]:
         lines.append(f"  VIOLATION: {v}")
     return "\n".join(lines)

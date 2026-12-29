@@ -4,7 +4,7 @@ Original algorithm: DHABT (Dialect-Honest Allocation under Budgeted
 Testing) by Sharif Ahmed Mohammed Musaed AL-MAHMODI, with AI assistance
 disclosed in the README.
 """
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 from .domain import Item, DIALECTS, PUBLISHED_AVERAGE
 from .scoring import score_predictions
 from .dhabt import allocate, SequentialGate, AllocationInfeasibleError, GateContractError

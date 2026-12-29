@@ -1,6 +1,7 @@
 """Scoring: per-dialect/domain accuracy, Wilson CIs, gaps, paired tests."""
 import math, collections, random
-from .domain import ARABIC_VARIETIES, DIALECT_ONLY
+from fractions import Fraction
+from .domain import DIALECT_ONLY
 
 def wilson(k, n, z=1.959964):
     if n == 0: return (0.0, 0.0, 1.0)
@@ -10,7 +11,25 @@ def wilson(k, n, z=1.959964):
     return (p, max(0.0, c-h), min(1.0, c+h))
 
 def score_predictions(items, preds):
-    """items: list[Item]; preds: list[int] aligned. Returns report dict."""
+    """items: list[Item]; preds: list[int] aligned. Returns report dict.
+
+    Worst-dialect contract (0.7.0): the worst dialect is the minimum
+    over the dialects present (EGY/KSA/MAG/SYR/UAE) -- never MSA or
+    English, matching bootstrap_gap_ci and DHABT allocation. Pre-0.7.0
+    MSA competed for "worst", so a tie (shipped fixture baseline,
+    MSA = MAG = 0.60) or an MSA-lowest model reported worst_dialect
+    "MSA" with gap 0.0 while the bootstrap gap on the same data was
+    -40 points; a dialect-only set reported no worst dialect at all,
+    and all-zero dialect accuracies crashed the fairness ratio.
+    Selection and the gap use exact correct/n fractions, not the
+    rounded display accuracies; exact ties are listed in
+    ``worst_dialects`` (``worst_dialect`` is the first tied dialect in
+    DIALECT_ONLY order). ``msa_gap_points`` is signed -- negative means
+    the worst dialect beats MSA -- and None when no MSA items are
+    present. With no dialect present there is no worst_dialect key.
+    ``fairness_minmax_ratio`` is None when every dialect accuracy is 0
+    (min/max undefined), not a crash and not a fake 1.0.
+    """
     if len(items) != len(preds): raise ValueError("items/preds length mismatch")
     by_d, by_dom, by_cell = collections.defaultdict(lambda:[0,0]), collections.defaultdict(lambda:[0,0]), collections.defaultdict(lambda:[0,0])
     for it, p in zip(items, preds):
@@ -25,16 +44,24 @@ def score_predictions(items, preds):
                            "ci95": [round(lo,4), round(hi,4)]}
         return out
     dialects = pack(by_d)
-    present = [d for d in ARABIC_VARIETIES if d in dialects]
-    worst = min(present, key=lambda d: dialects[d]["accuracy"]) if present else None
     report = {"n": len(items), "by_dialect": dialects, "by_domain": pack(by_dom),
               "by_cell": pack(by_cell)}
-    if worst and "MSA" in dialects:
-        report["worst_dialect"] = worst
-        report["msa_gap_points"] = round(100*(dialects["MSA"]["accuracy"]-dialects[worst]["accuracy"]), 2)
-        dialect_accs = [dialects[d]["accuracy"] for d in DIALECT_ONLY if d in dialects]
-        report["dialect_mean"] = round(sum(dialect_accs)/len(dialect_accs),4) if dialect_accs else None
-        report["fairness_minmax_ratio"] = round(min(dialect_accs)/max(dialect_accs),4) if dialect_accs else None
+    exact = {d: Fraction(c, n) for d, (c, n) in by_d.items() if n}
+    dialect_accs = [exact[d] for d in DIALECT_ONLY if d in exact]
+    report["dialect_mean"] = (round(float(sum(dialect_accs)/len(dialect_accs)), 4)
+                              if dialect_accs else None)
+    report["fairness_minmax_ratio"] = (
+        round(float(min(dialect_accs)/max(dialect_accs)), 4)
+        if dialect_accs and max(dialect_accs) > 0 else None)
+    present = [d for d in DIALECT_ONLY if d in exact]
+    if present:
+        worst_acc = min(exact[d] for d in present)
+        tied = [d for d in present if exact[d] == worst_acc]
+        report["worst_dialect"] = tied[0]
+        report["worst_dialects"] = tied
+        report["msa_gap_points"] = (
+            round(100*float(exact["MSA"] - worst_acc), 2)
+            if "MSA" in exact else None)
     total_c = sum(v[0] for v in by_d.values()); total_n = sum(v[1] for v in by_d.values())
     report["overall_accuracy"] = round(total_c/total_n,4) if total_n else 0.0
     return report
