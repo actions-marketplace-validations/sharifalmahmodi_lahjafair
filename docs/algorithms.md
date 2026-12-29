@@ -37,6 +37,12 @@ divide weights by sqrt(cost). **Failure mode.** If the pilot misidentifies
 the worst dialect, weights are misdirected — shrinkage + floors bound the
 damage, and the ablation table quantifies it.
 
+**Worst-dialect definition (0.7.0).** Every layer -- scoring, bootstrap
+gap CI, DHABT weights, CI gate floor -- now takes the worst dialect as
+the minimum over the dialects present, never MSA; pre-0.7.0 scoring let
+MSA compete, contradicting the bootstrap gap on MSA-lowest inputs
+(0.0 vs -40.0 points on the same data). See `docs/benchmarks.md`.
+
 **Defense in one breath.** "Uniform sampling spends equally where the
 decision is already certain and where it is not. DHABT spends where the
 release decision is actually made — the worst dialect and its gap to MSA —

@@ -74,3 +74,19 @@ name (`GateContractError`). Default alpha=0.05 equivalence: 224 swept
 cases, 3 mismatches, all legacy DROP on zero items spent (now CONTINUE).
 Reproduce: `python scripts/gate_contract_benchmark.py`
 (`docs/gate-contract.json`).
+
+## Worst-dialect definition (0.7.0)
+Legacy (0.6.0, measured live before the fix on the shipped
+`examples/ci-gate` fixture plus declared label-swap/subset transforms):
+baseline MSA 0.60 = MAG 0.60 reported `worst_dialect: MSA`;
+label-swapped MSA 0.40 / MAG 0.80 reported worst MSA, gap 0.0, while
+the paired bootstrap gap median on the same data was -40.0 points;
+MAG-only reported no worst dialect; all-wrong predictions raised
+ZeroDivisionError. Fixed: worst is the exact-fraction minimum over
+dialects present (ties in `worst_dialects`), gap signed and None
+without MSA, fairness ratio None at all-zero. Fixture worst/gap now
+MAG/0.0, MAG/6.0, MAG/40.0 (baseline/candidate/regressed); gate
+decisions unchanged. Headline numbers above not re-run: MSA is above
+every dialect in all 19 published profiles, so the legacy definition
+never fired on them. Reproduce:
+`python scripts/worst_dialect_benchmark.py` (`docs/worst-dialect.json`).

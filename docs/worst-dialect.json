@@ -1,0 +1,140 @@
+{
+ "legacy_0_6_0_measured_live": {
+  "fixture_baseline_msa_0.60_mag_0.60_worst_dialect": "MSA",
+  "label_swap_msa_0.40_mag_0.80": {
+   "worst_dialect": "MSA",
+   "msa_gap_points": 0.0,
+   "bootstrap_gap_median": -40.0
+  },
+  "mag_only_keys_present": [],
+  "msa_only_worst_dialect": "MSA",
+  "all_wrong": "ZeroDivisionError: float division by zero",
+  "gate_floor_violation": "worst dialect MSA at 0.4000, below min_worst_accuracy=0.5"
+ },
+ "fixture": {
+  "baseline": {
+   "acc": {
+    "MAG": 0.6,
+    "MSA": 0.6
+   },
+   "overall_accuracy": 0.6,
+   "worst_dialect": "MAG",
+   "worst_dialects": [
+    "MAG"
+   ],
+   "msa_gap_points": 0.0,
+   "dialect_mean": 0.6,
+   "fairness_minmax_ratio": 1.0
+  },
+  "candidate": {
+   "acc": {
+    "MAG": 0.59,
+    "MSA": 0.65
+   },
+   "overall_accuracy": 0.62,
+   "worst_dialect": "MAG",
+   "worst_dialects": [
+    "MAG"
+   ],
+   "msa_gap_points": 6.0,
+   "dialect_mean": 0.59,
+   "fairness_minmax_ratio": 1.0
+  },
+  "regressed": {
+   "acc": {
+    "MAG": 0.4,
+    "MSA": 0.8
+   },
+   "overall_accuracy": 0.6,
+   "worst_dialect": "MAG",
+   "worst_dialects": [
+    "MAG"
+   ],
+   "msa_gap_points": 40.0,
+   "dialect_mean": 0.4,
+   "fairness_minmax_ratio": 1.0
+  }
+ },
+ "label_swap_msa_lowest": {
+  "acc": {
+   "MAG": 0.8,
+   "MSA": 0.4
+  },
+  "overall_accuracy": 0.6,
+  "worst_dialect": "MAG",
+  "worst_dialects": [
+   "MAG"
+  ],
+  "msa_gap_points": -40.0,
+  "dialect_mean": 0.8,
+  "fairness_minmax_ratio": 1.0,
+  "bootstrap_gap_median": -40.0
+ },
+ "subsets": {
+  "mag_only": {
+   "acc": {
+    "MAG": 0.6
+   },
+   "overall_accuracy": 0.6,
+   "worst_dialect": "MAG",
+   "worst_dialects": [
+    "MAG"
+   ],
+   "msa_gap_points": null,
+   "dialect_mean": 0.6,
+   "fairness_minmax_ratio": 1.0
+  },
+  "msa_only": {
+   "acc": {
+    "MSA": 0.6
+   },
+   "overall_accuracy": 0.6,
+   "worst_dialect": null,
+   "worst_dialects": null,
+   "msa_gap_points": null,
+   "dialect_mean": null,
+   "fairness_minmax_ratio": null
+  }
+ },
+ "all_wrong": {
+  "acc": {
+   "MAG": 0.0,
+   "MSA": 0.0
+  },
+  "overall_accuracy": 0.0,
+  "worst_dialect": "MAG",
+  "worst_dialects": [
+   "MAG"
+  ],
+  "msa_gap_points": 0.0,
+  "dialect_mean": 0.0,
+  "fairness_minmax_ratio": null
+ },
+ "gate": {
+  "passing_passed": true,
+  "passing_worst_dialect": {
+   "baseline": "MAG",
+   "candidate": "MAG"
+  },
+  "regressed_passed": false,
+  "regressed_violations": [
+   "MAG dropped 20.00 points (0.6000 -> 0.4000), over max_drop_points=2.0"
+  ],
+  "floor_on_msa_lowest_violations": [
+   "MSA dropped 20.00 points (0.6000 -> 0.4000), over max_drop_points=2.0"
+  ],
+  "floor_on_msa_lowest_worst_dialect": {
+   "baseline": "MAG",
+   "candidate": "MAG"
+  }
+ },
+ "published_profiles": {
+  "n": 19,
+  "msa_above_every_dialect_in_all": true
+ },
+ "residuals": [
+  "with a single dialect present fairness_minmax_ratio is 1.0 by construction (min = max), not evidence of fairness",
+  "worst dialect is a point-estimate minimum over the dialects present; ties are listed in worst_dialects, uncertainty belongs to the Wilson/bootstrap intervals",
+  "headline allocation/gate simulation numbers not re-run; unchanged because MSA is highest in all 19 published profiles and fixture accuracies are untouched"
+ ]
+}
