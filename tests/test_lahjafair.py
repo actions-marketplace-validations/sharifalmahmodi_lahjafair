@@ -361,3 +361,60 @@ def test_ci_gate_cli_exit_codes():
     bad = run("candidate-regressed.json")
     assert bad.returncode == 1 and "VIOLATION: MAG" in bad.stdout
     assert run("missing.json").returncode == 3
+
+def test_worst_dialect_is_never_msa():
+    # 0.7.0: pre-0.7.0 MSA competed for "worst dialect", so a tie or an
+    # MSA-lowest model reported worst_dialect="MSA" with gap 0.0 while
+    # bootstrap_gap_ci (dialects only) reported a negative gap.
+    items = sample_items()  # MSA, EGY, MAG x 20
+    # MSA all wrong, dialects all right: worst dialect is a dialect tie,
+    # gap is -100 points, agreeing with the bootstrap definition.
+    preds = [(it.answer + 1) % 4 if it.dialect == "MSA" else it.answer
+             for it in items]
+    r = score_predictions(items, preds)
+    assert r["worst_dialect"] in ("EGY", "MAG")
+    assert r["worst_dialects"] == ["EGY", "MAG"]  # exact tie, listed
+    assert r["msa_gap_points"] == -100.0
+    assert bootstrap_gap_ci(items, preds, reps=50)["gap_points_median"] == -100.0
+    # Tie between MSA and the worst dialect: worst is the dialect.
+    preds = [it.answer if i % 2 == 0 else (it.answer + 1) % 4
+             for i, it in enumerate(items)]
+    r = score_predictions(items, preds)
+    assert r["by_dialect"]["MSA"]["accuracy"] == 0.5
+    assert r["worst_dialect"] != "MSA" and r["msa_gap_points"] == 0.0
+
+def test_worst_dialect_presence_and_all_zero():
+    items = sample_items()
+    mag = [it for it in items if it.dialect == "MAG"]
+    r = score_predictions(mag, [it.answer for it in mag])
+    assert r["worst_dialect"] == "MAG" and r["msa_gap_points"] is None
+    assert r["dialect_mean"] == 1.0 and r["fairness_minmax_ratio"] == 1.0
+    assert "أضعف لهجة" in arabic_report(r, "demo")
+    msa = [it for it in items if it.dialect == "MSA"]
+    r = score_predictions(msa, [it.answer for it in msa])
+    assert "worst_dialect" not in r and r["dialect_mean"] is None
+    # All-wrong used to crash with ZeroDivisionError in the fairness ratio.
+    r = score_predictions(items, [(it.answer + 1) % 4 for it in items])
+    assert r["fairness_minmax_ratio"] is None
+    assert r["worst_dialects"] == ["EGY", "MAG"]
+    assert "غير معرّفة" in arabic_report(r, "demo")
+
+def test_gate_floor_names_a_dialect_not_msa():
+    from lahjafair.gate import compare_predictions, format_gate_text
+    # MSA collapses to 0.40 while MAG rises to 0.80: the floor must not
+    # fire as "worst dialect MSA"; MSA is caught by the max-drop rule.
+    items = [Item(d, str(i), f"q{i}", ["a", "b", "c", "d"], 0, "demo")
+             for d in ("MSA", "MAG") for i in range(100)]
+    base = [0 if i % 100 < 60 else 1 for i in range(200)]
+    cand = [0 if (i % 100 < 40 if i < 100 else i % 100 < 80) else 1
+            for i in range(200)]
+    r = compare_predictions(items, base, cand, min_worst_accuracy=0.5)
+    assert r["worst_dialect"] == {"baseline": "MAG", "candidate": "MAG"}
+    assert r["msa_gap_points"]["candidate"] == -40.0
+    assert any("MSA dropped" in v for v in r["violations"])
+    assert not any("worst dialect MSA" in v for v in r["violations"])
+    assert "worst dialect: MAG -> MAG" in format_gate_text(r)
+    # No MSA items: gate text says gap n/a instead of printing None.
+    mag_items = [it for it in items if it.dialect == "MAG"]
+    r = compare_predictions(mag_items, base[100:], cand[100:])
+    assert "MSA gap: n/a (no MSA items)" in format_gate_text(r)
