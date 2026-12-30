@@ -1,4 +1,39 @@
 # Changelog
+## 0.8.0 — 2026-12-30
+- Text-door contract. The 0.3.0-0.7.0 contracts validate the parsed
+  dict, but every text door parsed with plain `json.load/loads`, so
+  duplicate JSON keys silently last-won and `NaN`/`Infinity` were
+  accepted as tokens: measured live on unmodified 0.7.0, a gate
+  candidate file carrying the regressed predictions plus duplicate
+  `demo|*|MAG` keys with baseline values reported PASS exit 0 (MAG
+  0.6000 -> 0.6000), hiding the -20 pt MAG collapse the regressed
+  control catches with exit 1; duplicate `dialect`/`answer` keys in
+  items JSONL ingested silently (MAG relabelled MSA); `qid: Infinity`
+  loaded as qid `'inf'` and `answer: NaN` crashed unnamed; the API
+  allocated total 100 for duplicate `budget` 10->100, evaluated with
+  `'first'` for duplicate `adapter`, returned HTTP 200 with an error
+  field for `budget: NaN`, dropped the connection unnamed on malformed
+  JSON and `GET /api/jobs/abc`, returned 202 with a failed job for an
+  unknown adapter / missing dataset, and truncated/coerced budget
+  `10.9`/`"10"`/`true`; the SDK returned second values from a
+  duplicate-key response and serialised a bare `NaN` budget token.
+  New `strictjson.loads_json_strict` (duplicate keys at any depth,
+  `NaN`/`Infinity`, `1e999` overflow, oversized integers, deep
+  nesting, invalid UTF-8 refused by name) now guards items JSONL
+  (file:line), prediction files, the gate, HF/model-endpoint
+  responses, API bodies, SDK responses and stored rows; API bodies
+  are contract-validated before enqueue (unknown/typo keys, unknown
+  adapter/method, missing dataset, non-integer budget, non-object
+  `pilot_accuracy` are HTTP 400 by name with zero writes; a failed
+  job is HTTP 400, not 200/202). CLI refusals exit 3. Controls
+  unchanged: gate passing/regressed exits 0/1, allocate total 100
+  (50 MAG + 50 MSA), recorded evaluate overall 0.62, worst MAG, gap
+  6.0 pts. Declared breaking: identical-value duplicates refused;
+  last-wins/NaN payloads, extra keys and string/float budgets fail
+  closed; pre-0.8.0 DB rows with `NaN` tokens fail by name on read.
+  Headline DHABT/evaluation metrics not re-run (no scoring,
+  allocation or gate decision logic changed). Pre-registered
+  benchmark: `scripts/text_door_benchmark.py`, `docs/text-door.json`.
 ## 0.7.0 — 2026-12-29
 - Worst-dialect definition contract. `score_predictions` chose the
   "worst dialect" over MSA + dialects while `bootstrap_gap_ci` and DHABT
