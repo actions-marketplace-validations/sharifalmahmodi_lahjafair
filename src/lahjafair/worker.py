@@ -12,18 +12,25 @@ def process_one(store):
         p = job["payload"]
         if job["kind"] == "evaluate":
             items = store.get_items(p["dataset"])
-            adapter = ADAPTERS[p.get("adapter","longest")]()
+            adapter_name = p.get("adapter","longest")
+            if adapter_name not in ADAPTERS:
+                raise ValueError(f"unknown adapter {adapter_name!r}; "
+                                 f"choose one of {sorted(ADAPTERS)}")
+            adapter = ADAPTERS[adapter_name]()
             report = score_predictions(items, adapter.predict(items))
             run_id = store.add_run(p["dataset"], adapter.name, report, actor="worker")
             result = {"run_id": run_id, "overall_accuracy": report["overall_accuracy"]}
         elif job["kind"] == "allocate":
             items = store.get_items(p["dataset"])
             cells = collections.Counter((it.dialect, it.domain) for it in items)
-            pilot = p.get("pilot_accuracy", {})
+            pilot = p.get("pilot_accuracy") or {}
+            if not isinstance(pilot, dict):
+                raise ValueError(f"pilot_accuracy must be an object mapping "
+                                 f"dialect to accuracy, got {type(pilot).__name__}")
             strata = [{"dialect": d, "domain": dom, "n_pop": n,
                        "pilot_p": pilot.get(d, 0.5), "pilot_n": 30}
                       for (d, dom), n in sorted(cells.items()) if d in ARABIC_VARIETIES]
-            alloc = allocate(strata, int(p["budget"]), method=p.get("method","dhabt"))
+            alloc = allocate(strata, p["budget"], method=p.get("method","dhabt"))
             result = {"allocation": [{"dialect": s["dialect"], "domain": s["domain"], "items": a}
                                      for s, a in zip(strata, alloc) if a > 0],
                       "total": sum(alloc)}

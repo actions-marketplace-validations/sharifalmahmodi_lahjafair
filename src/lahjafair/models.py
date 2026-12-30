@@ -1,5 +1,6 @@
 """Model adapters: built-in baselines, recorded predictions, HTTP endpoint."""
 import json, math, collections, urllib.request
+from .strictjson import loads_json_strict
 from .text import tokens, char_ngrams
 
 class LongestChoice:
@@ -123,13 +124,19 @@ class HTTPEndpoint:
             f"{letters[i]}. {c}" for i, c in enumerate(item.choices)) + \
             "\nAnswer with a single letter only."
         body = json.dumps({"model": self.model, "temperature": 0,
-                           "messages": [{"role":"user","content":prompt}]}).encode()
+                           "messages": [{"role":"user","content":prompt}]},
+                          allow_nan=False).encode()
         req = urllib.request.Request(self.base_url+"/chat/completions", data=body,
                                      headers={"Content-Type":"application/json",
                                               **({"Authorization":f"Bearer {self.api_key}"} if self.api_key else {})})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            data = json.load(r)
-        text = data["choices"][0]["message"]["content"].strip().upper()
+            data = loads_json_strict(r.read(), source="model endpoint response")
+        try:
+            text = data["choices"][0]["message"]["content"].strip().upper()
+        except (KeyError, IndexError, TypeError, AttributeError) as e:
+            raise ValueError(
+                f"model endpoint response has no "
+                f"choices[0].message.content text ({e!r})") from e
         for ch in text:
             if ch in letters[:len(item.choices)]: return letters.index(ch)
         return 0

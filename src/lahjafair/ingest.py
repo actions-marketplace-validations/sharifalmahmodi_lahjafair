@@ -1,14 +1,27 @@
 """Ingest + leakage/bias audit for evaluation item sets."""
 import json, collections, math, urllib.request, urllib.parse
 from .domain import Item
+from .strictjson import loads_json_strict, StrictJSONError
 from .text import tokens
 
 def load_jsonl(path):
     items = []
     with open(path, encoding="utf-8") as f:
-        for line in f:
+        for lineno, line in enumerate(f, 1):
             line = line.strip()
-            if line: items.append(Item.from_dict(json.loads(line)))
+            if not line: continue
+            where = f"{path}:{lineno}"
+            try:
+                row = loads_json_strict(line, source=where)
+                if not isinstance(row, dict):
+                    raise StrictJSONError(
+                        f"{where}: item must be a JSON object, "
+                        f"got {type(row).__name__}")
+                items.append(Item.from_dict(row))
+            except StrictJSONError:
+                raise
+            except (KeyError, TypeError, ValueError) as e:
+                raise ValueError(f"{where}: invalid item ({e!r})") from e
     return items
 
 def dump_jsonl(items, path):
@@ -22,7 +35,7 @@ def fetch_hf_rows(dataset="MBZUAI/Dialectal-Arabic-MMLU", split="test", page=100
         q = urllib.parse.urlencode({"dataset":dataset,"config":"default","split":split,
                                     "offset":offset,"length":page})
         with urllib.request.urlopen(f"https://huggingface.co/api/datasets-server/rows?{q}", timeout=60) as r:
-            data = json.load(r)
+            data = loads_json_strict(r.read(), source="HF datasets-server response")
         rows = data.get("rows", [])
         if not rows: break
         for row in rows: items.append(Item.from_dict(row["row"]))

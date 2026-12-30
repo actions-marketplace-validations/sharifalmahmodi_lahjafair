@@ -1,5 +1,6 @@
 """SQLite store: datasets, items, runs, jobs, audit log."""
 import sqlite3, json, time, hashlib
+from .strictjson import loads_json_strict
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS datasets(id INTEGER PRIMARY KEY, name TEXT UNIQUE, created REAL, n_items INTEGER);
@@ -24,7 +25,7 @@ class Store:
         ds = cur.lastrowid
         self.db.execute("DELETE FROM items WHERE dataset_id=?", (ds,))
         self.db.executemany("INSERT INTO items(dataset_id,dialect,qid,question,choices,answer,domain) VALUES(?,?,?,?,?,?,?)",
-            [(ds, it.dialect, it.qid, it.question, json.dumps(it.choices, ensure_ascii=False), it.answer, it.domain) for it in items])
+            [(ds, it.dialect, it.qid, it.question, json.dumps(it.choices, ensure_ascii=False, allow_nan=False), it.answer, it.domain) for it in items])
         self.db.commit(); self.audit(actor, "dataset.add", f"{name} n={len(items)}")
         return ds
     def get_items(self, name):
@@ -32,31 +33,31 @@ class Store:
         row = self.db.execute("SELECT id FROM datasets WHERE name=?", (name,)).fetchone()
         if not row: raise KeyError(f"dataset {name} not found")
         rows = self.db.execute("SELECT * FROM items WHERE dataset_id=? ORDER BY id", (row["id"],)).fetchall()
-        return [Item(r["dialect"], r["qid"], r["question"], json.loads(r["choices"]), r["answer"], r["domain"]) for r in rows]
+        return [Item(r["dialect"], r["qid"], r["question"], loads_json_strict(r["choices"], source="stored choices"), r["answer"], r["domain"]) for r in rows]
     def list_datasets(self):
         return [dict(r) for r in self.db.execute("SELECT name,n_items,created FROM datasets ORDER BY name")]
     def add_run(self, dataset, model, report, actor="cli"):
         row = self.db.execute("SELECT id FROM datasets WHERE name=?", (dataset,)).fetchone()
         cur = self.db.execute("INSERT INTO runs(dataset_id,model,created,report) VALUES(?,?,?,?)",
-                              (row["id"] if row else None, model, time.time(), json.dumps(report, ensure_ascii=False)))
+                              (row["id"] if row else None, model, time.time(), json.dumps(report, ensure_ascii=False, allow_nan=False)))
         self.db.commit(); self.audit(actor, "run.add", f"{dataset} {model}")
         return cur.lastrowid
     def list_runs(self, limit=50):
         return [{"id":r["id"],"model":r["model"],"created":r["created"],
-                 "report":json.loads(r["report"])} for r in
+                 "report":loads_json_strict(r["report"], source="stored report")} for r in
                 self.db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,))]
     def enqueue(self, kind, payload):
         cur = self.db.execute("INSERT INTO jobs(kind,payload,status,created) VALUES(?,?,?,?)",
-                              (kind, json.dumps(payload, ensure_ascii=False), "queued", time.time()))
+                              (kind, json.dumps(payload, ensure_ascii=False, allow_nan=False), "queued", time.time()))
         self.db.commit(); return cur.lastrowid
     def claim_job(self):
         row = self.db.execute("SELECT * FROM jobs WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
         if not row: return None
         self.db.execute("UPDATE jobs SET status='running' WHERE id=?", (row["id"],)); self.db.commit()
-        return {"id": row["id"], "kind": row["kind"], "payload": json.loads(row["payload"])}
+        return {"id": row["id"], "kind": row["kind"], "payload": loads_json_strict(row["payload"], source="stored job payload")}
     def finish_job(self, job_id, result, status="done"):
         self.db.execute("UPDATE jobs SET status=?, result=? WHERE id=?",
-                        (status, json.dumps(result, ensure_ascii=False), job_id)); self.db.commit()
+                        (status, json.dumps(result, ensure_ascii=False, allow_nan=False), job_id)); self.db.commit()
     def job(self, job_id):
         row = self.db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
         return dict(row) if row else None
