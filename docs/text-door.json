@@ -1,0 +1,149 @@
+{
+ "legacy_0_7_0_measured_live": {
+  "gate_duplicate_candidate": "PASS exit 0, MAG 0.6000 -> 0.6000 (regressed control exits 1)",
+  "ingest_duplicate_items": "exit 0, 200 items, MAG relabelled MSA",
+  "evaluate_duplicate_predictions": "exit 0",
+  "infinity_qid": "loaded as qid 'inf'",
+  "api_duplicate_budget_10_to_100": "HTTP 200, total 100",
+  "api_duplicate_adapter": "HTTP 202, evaluated with 'first'",
+  "api_nan_budget": "HTTP 200 with error field",
+  "api_malformed_and_jobs_abc": "connection dropped, unnamed",
+  "api_unknown_adapter_missing_dataset": "HTTP 202 failed job",
+  "api_budget_10_9_string_true": "truncated/coerced, HTTP 200",
+  "sdk_duplicate_response": "second values returned silently",
+  "sdk_nan_budget": "bare NaN token serialised and sent"
+ },
+ "gate_duplicate_candidate": {
+  "exit": 3,
+  "text": "gate refusal: <tmp>/cand_dup.json: duplicate JSON key 'demo|0|MAG'; refusing to guess which value was meant (plain json.loads would silently keep the last)"
+ },
+ "gate_passing_control": {
+  "exit": 0,
+  "text": "LahjaFair CI gate: PASS\nitems=200  overall 0.6000 -> 0.6200 (+2.00 pts)\n  MSA n=100 0.6000 -> 0.6500 (+5.00 pts, McNemar p=0.073638)\n  MAG n=100 0.6000 -> 0.5900 (-1.00 pts, McNemar p=1.0)\n  worst dialect: MAG -> MAG; MSA gap: 0.0 -> 6.0 pts"
+ },
+ "gate_regressed_control": {
+  "exit": 1,
+  "text": "LahjaFair CI gate: FAIL\nitems=200  overall 0.6000 -> 0.6000 (+0.00 pts)\n  MSA n=100 0.6000 -> 0.8000 (+20.00 pts, McNemar p=2.2e-05)\n  MAG n=100 0.6000 -> 0.4000 (-20.00 pts, McNemar p=2.2e-05)\n  worst dialect: MAG -> MAG; MSA gap: 0.0 -> 40.0 pts\n  VIOLATION: MAG dropped 20.00 points (0.6000 -> 0.4000), over max_drop_points=2.0"
+ },
+ "evaluate_duplicate": {
+  "exit": 3,
+  "text": "evaluate refusal: <tmp>/cand_dup.json: duplicate JSON key 'demo|0|MAG'; refusing to guess which value was meant (plain json.loads would silently keep the last)"
+ },
+ "ingest_duplicate_items": {
+  "exit": 3,
+  "text": "ingest refusal: <tmp>/items_dup.jsonl:101: duplicate JSON key 'dialect'; refusing to guess which value was meant (plain json.loads would silently keep the last)"
+ },
+ "hostile_item_lines": {
+  "duplicate_dialect": "StrictJSONError: <tmp>/duplicate_dialect.jsonl:1: duplicate JSON key 'dialect'; refusing to guess which value was meant (plain json.loads would silently keep the last)",
+  "nan_answer": "StrictJSONError: <tmp>/nan_answer.jsonl:1: non-standard JSON constant 'NaN' is not allowed; use a finite number or null",
+  "infinity_qid": "StrictJSONError: <tmp>/infinity_qid.jsonl:1: non-standard JSON constant 'Infinity' is not allowed; use a finite number or null",
+  "overflow_qid": "StrictJSONError: <tmp>/overflow_qid.jsonl:1: JSON number '1e999' overflows to a non-finite value",
+  "huge_answer": "StrictJSONError: <tmp>/huge_answer.jsonl:1: JSON integer with 5000 digits is oversized; refusing it by name",
+  "deep_choices": "StrictJSONError: <tmp>/deep_choices.jsonl:1: JSON nesting too deep to read safely",
+  "malformed": "StrictJSONError: <tmp>/malformed.jsonl:1: malformed JSON (Expecting property name enclosed in double quotes: line 1 column 19 (char 18))"
+ },
+ "api_bad_bodies": {
+  "duplicate_budget": {
+   "status": 400,
+   "body": "{\"error\": \"request body for /api/allocate: duplicate JSON key 'budget'; refusing to guess which value was meant (plain json.loads would silently keep the last)\"}"
+  },
+  "duplicate_adapter": {
+   "status": 400,
+   "body": "{\"error\": \"request body for /api/evaluate: duplicate JSON key 'adapter'; refusing to guess which value was meant (plain json.loads would silently keep the last)\"}"
+  },
+  "nan_budget": {
+   "status": 400,
+   "body": "{\"error\": \"request body for /api/allocate: non-standard JSON constant 'NaN' is not allowed; use a finite number or null\"}"
+  },
+  "nan_pilot": {
+   "status": 400,
+   "body": "{\"error\": \"request body for /api/allocate: non-standard JSON constant 'NaN' is not allowed; use a finite number or null\"}"
+  },
+  "malformed": {
+   "status": 400,
+   "body": "{\"error\": \"request body for /api/evaluate: malformed JSON (Expecting property name enclosed in double quotes: line 1 column 2 (char 1))\"}"
+  },
+  "non_object": {
+   "status": 400,
+   "body": "{\"error\": \"request body must be a JSON object, got list\"}"
+  },
+  "unknown_adapter": {
+   "status": 400,
+   "body": "{\"error\": \"adapter 'nope' is unknown; choose one of ['first', 'keyword', 'keyword-plain', 'longest']\"}"
+  },
+  "missing_dataset": {
+   "status": 400,
+   "body": "{\"error\": \"dataset 'ghost' not found\"}"
+  },
+  "typo_budjet": {
+   "status": 400,
+   "body": "{\"error\": \"unknown field(s) ['budjet'] for /api/allocate; allowed: ['budget', 'dataset', 'method', 'pilot_accuracy']\"}"
+  },
+  "float_budget": {
+   "status": 400,
+   "body": "{\"error\": \"budget must be a non-negative integer, got 10.9\"}"
+  },
+  "bool_budget": {
+   "status": 400,
+   "body": "{\"error\": \"budget must be a non-negative integer, got True\"}"
+  },
+  "string_budget": {
+   "status": 400,
+   "body": "{\"error\": \"budget must be a non-negative integer, got '10'\"}"
+  },
+  "unknown_method": {
+   "status": 400,
+   "body": "{\"error\": \"method 'nope' is unknown; choose dhabt, uniform or neyman\"}"
+  },
+  "pilot_list": {
+   "status": 400,
+   "body": "{\"error\": \"pilot_accuracy must be an object mapping dialect to accuracy, got list\"}"
+  },
+  "extra_key": {
+   "status": 400,
+   "body": "{\"error\": \"unknown field(s) ['surprise'] for /api/evaluate; allowed: ['adapter', 'dataset']\"}"
+  }
+ },
+ "api_jobs_written_by_bad_bodies": 0,
+ "api_runs_written_by_bad_bodies": 0,
+ "api_jobs_abc": {
+  "status": 400,
+  "body": "{\"error\": \"job id must be a non-negative integer, got 'abc'\"}"
+ },
+ "api_allocate_control": {
+  "status": 200,
+  "total": 100,
+  "allocation": [
+   {
+    "dialect": "MAG",
+    "domain": "demo",
+    "items": 50
+   },
+   {
+    "dialect": "MSA",
+    "domain": "demo",
+    "items": 50
+   }
+  ]
+ },
+ "api_evaluate_control_status": 202,
+ "sdk": {
+  "duplicate_response": "StrictJSONError: response from /health: duplicate JSON key 'status'; refusing to guess which value was meant (plain json.loads would silently keep the last)",
+  "nan_response": "StrictJSONError: response from /api/datasets: non-standard JSON constant 'NaN' is not allowed; use a finite number or null",
+  "nan_budget_sent": "ValueError: Out of range float values are not JSON compliant: nan",
+  "requests_for_nan_budget": 0
+ },
+ "controls": {
+  "fixture_items": 200,
+  "evaluate_overall_accuracy": 0.62,
+  "evaluate_worst_dialect": "MAG",
+  "evaluate_msa_gap_points": 6.0,
+  "version": "0.8.0"
+ },
+ "residuals": [
+  "identical-value duplicate keys are refused too",
+  "dict-API callers bypass text parsing; their values remain under the 0.3.0-0.7.0 contracts, and Item.from_dict coercions (answer '1'/1.9/true) are unchanged",
+  "pre-0.8.0 database rows containing NaN tokens now fail by name when read instead of loading",
+  "headline DHABT/evaluation metrics not re-run; no scoring, allocation or gate decision logic changed"
+ ]
+}
