@@ -1,15 +1,17 @@
 """Python SDK for a running LahjaFair server."""
 import json, urllib.request
+from .strictjson import loads_json_strict, StrictJSONError  # noqa: F401
 
 class LahjaFairClient:
     def __init__(self, base_url="http://127.0.0.1:8765", token=None):
         self.base = base_url.rstrip("/"); self.token = token
     def _call(self, method, path, body=None):
         req = urllib.request.Request(self.base+path, method=method,
-            data=json.dumps(body).encode() if body is not None else None,
+            data=json.dumps(body, allow_nan=False).encode() if body is not None else None,
             headers={"Content-Type":"application/json",
                      **({"Authorization":f"Bearer {self.token}"} if self.token else {})})
-        with urllib.request.urlopen(req, timeout=30) as r: return json.load(r)
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return loads_json_strict(r.read(), source=f"response from {path}")
     def health(self): return self._call("GET", "/health")
     def datasets(self): return self._call("GET", "/api/datasets")
     def evaluate(self, dataset, adapter="longest"):

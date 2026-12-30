@@ -30,6 +30,8 @@ Sharif Ahmed Mohammed Musaed AL-MAHMODI.
 | CI release gate (0.6.0) | LahjaFair could evaluate but not gate a release: no compare command, no GitHub Action, and `evaluate` exited 0 on a pair where **MAG fell 20 points (0.60→0.40) while MSA rose 20 and the overall average did not move**. `lahjafair gate --items items.jsonl --baseline b.json --candidate c.json` now decides per dialect (drop > `--max-drop-points`, optional gap-widening and worst-dialect floor), prints McNemar per dialect, exits 1 with named violations / 0 pass / 3 refusal by name; composite `action.yml` runs it in CI and this repo's CI self-gates the shipped fixture both ways (`scripts/ci_gate_benchmark.py`, `docs/ci-gate.json`) |
 | Worst-dialect definition (0.7.0) | Scoring chose the "worst dialect" over MSA + dialects while the bootstrap and DHABT choose over dialects only: on the shipped fixture baseline (**MSA 0.60 = MAG 0.60**) it reported `worst_dialect: MSA`; on a label-swapped pair (MSA 0.40, MAG 0.80) it reported worst MSA with gap **0.0** while the bootstrap gap on the same data was **−40.0 pts**, a dialect-only set reported no worst dialect at all, and all-wrong predictions crashed the fairness ratio (`ZeroDivisionError`). Worst is now the exact-fraction minimum over dialects present (ties listed in `worst_dialects`), the gap is signed (negative = worst dialect beats MSA) and `None` without MSA items, and the fairness ratio is `None` when every dialect is at 0. Fixture/gate decisions and accuracies unchanged; headline numbers not re-run (MSA is highest in all 19 published profiles, so the legacy choice never fired there) (`scripts/worst_dialect_benchmark.py`, `docs/worst-dialect.json`) |
 
+| Text-door contract (0.8.0) | The 0.3.0–0.7.0 contracts validate the parsed dict, but every text door used plain `json.loads`, so duplicate keys silently last-won: a gate candidate file carrying duplicate `demo\|*\|MAG` keys with baseline values turned the **−20 pt MAG collapse into PASS exit 0** (MAG 0.6000→0.6000; regressed control exits 1), duplicate `dialect`/`answer` item keys ingested silently, `qid: Infinity` loaded as `'inf'`, API duplicate `budget` 10→100 allocated 100, malformed bodies dropped the connection unnamed, and unknown adapter/missing dataset returned 202 with a failed job while budget `10.9`/`"10"`/`true` were truncated/coerced. All text doors (items JSONL, prediction files, gate, API bodies, SDK and model-endpoint responses, stored rows) now decode strictly — duplicate keys at any depth, `NaN`/`Infinity`, `1e999` overflow, oversized integers and deep nesting refused by name (CLI exit 3, API 400 with zero writes); API bodies are contract-validated before enqueue. Controls unchanged (gate exits 0/1, allocate total 100, recorded evaluate 0.62/worst MAG/gap 6.0); headline metrics **not re-run** (`scripts/text_door_benchmark.py`, `docs/text-door.json`) |
+
 Allocation/sequential numbers are from a simulator calibrated on the 19
 published per-dialect model profiles with modelled domain effects
 (disclosed in `docs/benchmarks.md`); audit/lexical/baseline numbers are
@@ -50,6 +52,8 @@ not hidden.
 *PIL rendering of the real gate output on `examples/ci-gate/` (passing and regressed pairs; its "worst dialect: MSA -> MAG" line is the pre-0.7.0 mislabel fixed below).*
 ![Worst-dialect definition](docs/screenshots/09-worst-dialect.png)
 *PIL rendering of the real 0.7.0 gate output on `examples/ci-gate/` and the real benchmark output in `docs/worst-dialect.json`.*
+![Text-door contract](docs/screenshots/10-text-door.png)
+*PIL rendering of the real 0.8.0 gate refusal and benchmark output in `docs/text-door.json`.*
 
 ## Why this exists
 
@@ -129,6 +133,10 @@ Full formulation, complexity, ablations and failure cases:
 - Built-in answerers are weak baselines (near chance) — they exist to
   smoke-test pipelines, not to rank models. Real models plug in via
   recorded predictions or HTTP.
+- Strict text doors (0.8.0) refuse identical-value duplicate keys too;
+  dict-API callers bypass text parsing (values still validated), and
+  `Item.from_dict` coercions (answer `'1'`/`1.9`/`true`) are unchanged.
+  Pre-0.8.0 database rows containing `NaN` tokens fail by name on read.
 - Five dialects + MSA in the bundled benchmark; the platform itself is
   variety-agnostic, but dialect claims need dialect data.
 

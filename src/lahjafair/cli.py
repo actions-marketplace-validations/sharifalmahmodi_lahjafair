@@ -8,6 +8,7 @@ from .dhabt import allocate, AllocationInfeasibleError
 from .domain import ARABIC_VARIETIES, PUBLISHED_AVERAGE
 from .report import arabic_report
 from .gate import compare_predictions, format_gate_text, GateRefusalError
+from .strictjson import loads_json_strict, StrictJSONError
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="lahjafair", description="Dialect-fair Arabic LLM evaluation platform")
@@ -38,17 +39,42 @@ def main(argv=None):
     args = ap.parse_args(argv)
     store = Store(args.db)
     if args.cmd == "ingest":
-        items = load_jsonl(args.path); store.add_dataset(args.name, items)
+        try:
+            items = load_jsonl(args.path)
+        except (OSError, ValueError) as e:
+            print(f"ingest refusal: {e}", file=sys.stderr); sys.exit(3)
+        store.add_dataset(args.name, items)
         print(json.dumps({"dataset": args.name, "n": len(items)}))
     elif args.cmd == "fetch":
-        items = fetch_hf_rows(max_rows=args.max_rows); store.add_dataset(args.name, items)
+        try:
+            items = fetch_hf_rows(max_rows=args.max_rows)
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            print(f"fetch refusal: {e}", file=sys.stderr); sys.exit(3)
+        store.add_dataset(args.name, items)
         print(json.dumps({"dataset": args.name, "n": len(items)}))
     elif args.cmd == "audit":
-        print(json.dumps(audit_items(store.get_items(args.name)), ensure_ascii=False, indent=1))
+        try:
+            items = store.get_items(args.name)
+        except KeyError as e:
+            print(f"audit refusal: {e}", file=sys.stderr); sys.exit(3)
+        print(json.dumps(audit_items(items), ensure_ascii=False, indent=1))
     elif args.cmd == "evaluate":
-        items = store.get_items(args.name)
+        try:
+            items = store.get_items(args.name)
+        except KeyError as e:
+            print(f"evaluate refusal: {e}", file=sys.stderr); sys.exit(3)
         if args.adapter == "recorded":
-            mapping = json.load(open(args.predictions, encoding="utf-8"))
+            if not args.predictions:
+                print("evaluate refusal: --adapter recorded needs "
+                      "--predictions preds.json", file=sys.stderr); sys.exit(3)
+            try:
+                with open(args.predictions, encoding="utf-8") as f:
+                    mapping = loads_json_strict(f.read(), source=args.predictions)
+            except (OSError, StrictJSONError) as e:
+                print(f"evaluate refusal: {e}", file=sys.stderr); sys.exit(3)
+            if not isinstance(mapping, dict):
+                print(f"evaluate refusal: {args.predictions}: predictions "
+                      f"must be a JSON object", file=sys.stderr); sys.exit(3)
             adapter = RecordedPredictions(
                 mapping, allow_missing=args.allow_missing_predictions)
         else:
@@ -64,7 +90,10 @@ def main(argv=None):
         if args.report_ar: print(arabic_report(report, adapter.name))
         else: print(json.dumps(report, ensure_ascii=False, indent=1))
     elif args.cmd == "allocate":
-        items = store.get_items(args.name)
+        try:
+            items = store.get_items(args.name)
+        except KeyError as e:
+            print(f"allocate refusal: {e}", file=sys.stderr); sys.exit(3)
         cells = collections.Counter((it.dialect, it.domain) for it in items)
         strata = [{"dialect": d, "domain": dom, "n_pop": n,
                    "pilot_p": PUBLISHED_AVERAGE.get(d, 50)/100, "pilot_n": 30}
@@ -84,7 +113,8 @@ def main(argv=None):
             items = load_jsonl(args.items) if args.items else store.get_items(args.dataset)
             preds = []
             for path in (args.baseline, args.candidate):
-                with open(path, encoding="utf-8") as f: mapping = json.load(f)
+                with open(path, encoding="utf-8") as f:
+                    mapping = loads_json_strict(f.read(), source=path)
                 if not isinstance(mapping, dict):
                     raise GateRefusalError(f"{path}: predictions must be a JSON object")
                 preds.append(RecordedPredictions(mapping).predict(items))

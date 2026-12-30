@@ -418,3 +418,121 @@ def test_gate_floor_names_a_dialect_not_msa():
     mag_items = [it for it in items if it.dialect == "MAG"]
     r = compare_predictions(mag_items, base[100:], cand[100:])
     assert "MSA gap: n/a (no MSA items)" in format_gate_text(r)
+
+def test_strict_json_refuses_duplicates_and_nonfinite_by_name():
+    # 0.8.0: plain json.loads last-won duplicate keys and accepted
+    # NaN/Infinity at every text door.
+    from lahjafair.strictjson import loads_json_strict, StrictJSONError
+    for text in ('{"a": 1, "a": 2}', '{"a": {"b": 1, "b": 2}}',
+                 '{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}',
+                 '{"a": 1e999}', '{"a": ' + "9" * 5000 + "}",
+                 "[" * 10000 + "]" * 10000, "{oops", b'{"a": "\xff"}'):
+        try:
+            loads_json_strict(text); assert False, text[:40]
+        except StrictJSONError: pass
+    assert loads_json_strict('{"a": [1, 2.5, null, true]}') == {
+        "a": [1, 2.5, None, True]}
+
+def test_load_jsonl_refuses_duplicate_keys_with_line():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, "items.jsonl")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('{"dialect":"MAG","dialect":"MSA","qid":"1",'
+                    '"question":"q","choices":["a","b"],"answer":0}\n')
+        try:
+            load_jsonl(path); assert False
+        except ValueError as e:
+            assert "duplicate JSON key 'dialect'" in str(e)
+            assert ":1:" in str(e)
+
+def test_gate_cli_refuses_duplicate_prediction_keys():
+    # The measured 0.7.0 hole: duplicate MAG keys carrying baseline
+    # values turned the regressed candidate into a PASS (exit 0).
+    import subprocess
+    root = os.path.join(os.path.dirname(__file__), "..")
+    fix = os.path.join(root, "examples", "ci-gate")
+    base = json.load(open(os.path.join(fix, "baseline.json")))
+    reg = json.load(open(os.path.join(fix, "candidate-regressed.json")))
+    parts = [json.dumps(k) + ":" + str(v) for k, v in reg.items()]
+    parts += [json.dumps(k) + ":" + str(base[k]) for k in reg
+              if k.endswith("|MAG")]
+    with tempfile.TemporaryDirectory() as td:
+        dup = os.path.join(td, "cand_dup.json")
+        open(dup, "w").write("{" + ",".join(parts) + "}")
+        env = {**os.environ, "PYTHONPATH": os.path.join(root, "src")}
+        r = subprocess.run(
+            [sys.executable, "-m", "lahjafair", "gate",
+             "--items", os.path.join(fix, "items.jsonl"),
+             "--baseline", os.path.join(fix, "baseline.json"),
+             "--candidate", dup], capture_output=True, text=True, env=env)
+        assert r.returncode == 3 and "duplicate JSON key" in r.stderr
+
+def test_api_request_contract_refuses_by_name_zero_writes():
+    from lahjafair.server import make_handler
+    from http.server import ThreadingHTTPServer
+    import urllib.error
+    with tempfile.TemporaryDirectory() as td:
+        store = Store(os.path.join(td, "api.db"))
+        store.add_dataset("demo", sample_items())
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(store))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        def post(path, raw):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}", data=raw.encode(),
+                headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status, r.read().decode()
+            except urllib.error.HTTPError as e:
+                return e.code, e.read().decode()
+        for path, raw in [
+                ("/api/allocate", '{"dataset":"demo","budget":10,"budget":100}'),
+                ("/api/allocate", '{"dataset":"demo","budget":NaN}'),
+                ("/api/allocate", '{"dataset":"demo","budjet":100}'),
+                ("/api/allocate", '{"dataset":"demo","budget":10.9}'),
+                ("/api/allocate", '{"dataset":"demo","budget":"10"}'),
+                ("/api/evaluate", '{"dataset":"demo","adapter":"nope"}'),
+                ("/api/evaluate", '{"dataset":"ghost"}'),
+                ("/api/evaluate", "[1,2]"), ("/api/evaluate", "{oops")]:
+            status, body = post(path, raw)
+            assert status == 400 and "error" in body, (path, raw, status, body)
+        assert store.db.execute(
+            "SELECT COUNT(*) c FROM jobs").fetchone()["c"] == 0
+        assert store.list_runs(10) == []
+        status, body = post("/api/allocate",
+                            '{"dataset":"demo","budget":30,"method":"uniform"}')
+        assert status == 200 and json.loads(body)["total"] == 30
+        srv.shutdown()
+
+def test_sdk_refuses_duplicate_response_and_nan_budget():
+    from lahjafair.client import LahjaFairClient
+    from lahjafair.strictjson import StrictJSONError
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    seen = {"n": 0}
+    class Fake(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            seen["n"] += 1
+            body = b'{"status":"ok","status":"compromised"}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+        def do_POST(self):
+            seen["n"] += 1
+            body = b'{"total":100}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers(); self.wfile.write(body)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    client = LahjaFairClient(f"http://127.0.0.1:{srv.server_address[1]}")
+    try:
+        client.health(); assert False
+    except StrictJSONError: pass
+    before = seen["n"]
+    try:
+        client.allocate("demo", float("nan")); assert False
+    except ValueError: pass
+    assert seen["n"] == before  # refused before any request was sent
+    srv.shutdown()
